@@ -1,12 +1,12 @@
 # Unreleased
 
-# 2025-09-19 v2.0.1.0.0
+# 2025-12-08 v2.0.1.1.0
 
 ## Added
 
 - Add `Result#status_code` with the raw libddwaf return code.
 
-# 2025-09-19 v2.0.1.0.0
+# 2025-11-19 v2.0.1.0.0
 
 ## Added
 
