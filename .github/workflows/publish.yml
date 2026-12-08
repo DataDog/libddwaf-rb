@@ -13,7 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     environment: rubygems.org
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      version: ${{ steps.release.outputs.version }}
+      index-entries: ${{ steps.release.outputs.index-entries }}
     permissions:
       contents: read
       id-token: write # RubyGems trusted publishing and Octo STS
@@ -31,6 +32,14 @@ jobs:
         run: bundle exec rake libddwaf:buildx
       - name: Run specs
         run: bundle exec rake spec
+      - name: Read release version and gems
+        id: release
+        run: |
+          ruby -Ilib -rdatadog/appsec/waf/version -e 'puts "version=#{Datadog::AppSec::WAF::VERSION::STRING}"' >> "$GITHUB_OUTPUT"
+          ruby -rrubygems/package -e '
+            entries = Dir["pkg/*.gem"].map { |f| spec = Gem::Package.new(f).spec; spec.platform.to_s == "ruby" ? spec.version.to_s : "#{spec.version}-#{spec.platform}" }
+            puts "index-entries=#{entries.join(" ")}"
+          ' >> "$GITHUB_OUTPUT"
       - uses: DataDog/dd-octo-sts-action@96a25462dbcb10ebf0bfd6e2ccc917d2ab235b9a # v1.0.4
         id: octo-sts
         with:
@@ -39,12 +48,43 @@ jobs:
       - uses: rubygems/release-gem@6317d8d1f7e28c24d28f6eff169ea854948bd9f7 # v1.2.0
         with:
           token: ${{ steps.octo-sts.outputs.token }}
-      - name: Read published version
-        id: version
-        run: ruby -Ilib -rdatadog/appsec/waf/version -e 'puts "version=#{Datadog::AppSec::WAF::VERSION::STRING}"' >> "$GITHUB_OUTPUT"
+          # Awaited in a separate job, so that a failed await can be re-run without re-pushing the gems.
+          await-release: false
+
+  await:
+    name: Wait for gems to be available on RubyGems.org
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 15
+    steps:
+      - name: Wait for gems in the compact index
+        env:
+          INDEX_ENTRIES: ${{ needs.publish.outputs.index-entries }}
+        run: |
+          if [ -z "$INDEX_ENTRIES" ]; then
+            echo "::error::No gems to wait for"
+            exit 1
+          fi
+          for attempt in $(seq 60); do
+            if published=$(curl -fsS https://index.rubygems.org/info/libddwaf | awk '{ print $1 }'); then
+              missing=()
+              for entry in $INDEX_ENTRIES; do
+                grep -qxF -- "$entry" <<< "$published" || missing+=("$entry")
+              done
+              if [ ${#missing[@]} -eq 0 ]; then
+                echo "All gems are available: $INDEX_ENTRIES"
+                exit 0
+              fi
+              echo "Attempt $attempt: waiting for ${missing[*]}"
+            fi
+            sleep 10
+          done
+          echo "::error::Gems are not available on RubyGems.org after 10 minutes: ${missing[*]:-$INDEX_ENTRIES}"
+          exit 1
 
   notify:
-    needs: publish
+    needs: [publish, await]
     permissions:
       id-token: write
     uses: ./.github/workflows/notify-consumers.yml
