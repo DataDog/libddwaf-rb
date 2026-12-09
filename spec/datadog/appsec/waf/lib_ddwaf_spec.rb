@@ -189,25 +189,9 @@ RSpec.describe Datadog::AppSec::WAF::LibDDWAF do
     require "open3"
     require "rbconfig"
 
-    script = <<~RUBY
-      require "ffi"
-      require "json"
-      recorded = {}
-      FFI::Library.prepend(Module.new do
-        define_method(:attach_function) do |name, *args, **kwargs|
-          options = kwargs.empty? && args.last.is_a?(Hash) ? args.last : kwargs
-          recorded[name] = options[:blocking]
-          super(name, *args, **kwargs)
-        end
-      end)
-      require "datadog/appsec/waf/lib_ddwaf"
-      puts JSON.generate(
-        ddwaf_context_eval: recorded[:ddwaf_context_eval],
-        ddwaf_subcontext_eval: recorded[:ddwaf_subcontext_eval],
-      )
-    RUBY
-
-    output, status = Open3.capture2e(RbConfig.ruby, "-I#{File.expand_path("../../../../lib", __dir__)}", "-e", script)
+    lib_dir = File.expand_path("../../../../lib", __dir__)
+    script_path = File.expand_path("../../../fixtures/ffi_blocking_options.rb", __dir__)
+    output, status = Open3.capture2e(RbConfig.ruby, "-I#{lib_dir}", script_path)
 
     expect(status).to be_success, output
     expect(JSON.parse(output)).to eq(
