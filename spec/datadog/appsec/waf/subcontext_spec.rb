@@ -45,35 +45,5 @@ RSpec.describe Datadog::AppSec::WAF::Subcontext do
       handle.finalize!
       builder.finalize!
     end
-
-    context "when other threads contend for the GVL" do
-      it "does not stall waiting to re-acquire the GVL" do
-        stop = false
-        workers = 2.times.map do
-          Thread.new do
-            x = 0
-            until stop
-              10_000.times { |i| x = (x + i) & 0xffff }
-            end
-          end
-        end
-        sleep(0.02)
-
-        context.eval({"server.request.query" => {"id" => "1"}})
-        input = {"server.db.statement" => "SELECT * FROM users WHERE id = 1", "server.db.system" => "mysql"}
-
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        3.times { context.build_subcontext { |subcontext| subcontext.eval(input, 5_000) } }
-        elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
-
-        expect(elapsed).to be < 0.05
-      ensure
-        stop = true
-        workers&.each(&:join)
-        context.finalize!
-        handle.finalize!
-        builder.finalize!
-      end
-    end
   end
 end
