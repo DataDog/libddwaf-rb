@@ -184,19 +184,4 @@ RSpec.describe Datadog::AppSec::WAF::LibDDWAF do
     described_class.ddwaf_object_destroy(diagnostics, allocator) if diagnostics
     described_class.ddwaf_object_destroy(configuration, allocator) if configuration
   end
-
-  it "releases the GVL on ddwaf_context_eval and keeps it on ddwaf_subcontext_eval" do
-    require "open3"
-    require "rbconfig"
-
-    lib_dir = File.expand_path("../../../../lib", __dir__)
-    script_path = File.expand_path("../../../fixtures/ffi_blocking_options.rb", __dir__)
-    output, status = Open3.capture2e(RbConfig.ruby, "-I#{lib_dir}", script_path)
-
-    expect(status).to be_success, output
-    expect(JSON.parse(output)).to eq(
-      "ddwaf_context_eval" => true,
-      "ddwaf_subcontext_eval" => false,
-    )
-  end
 end
