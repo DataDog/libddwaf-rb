@@ -29,9 +29,7 @@ microbenchmarks:
   extends: .execution
   stage: microbenchmarks
   when: always
-  needs:
-    - job: build-benchmark-ci-images
-      optional: true
+  needs: []
   tags: ["runner:apm-k8s-tweaked-metal"]
   image: $MICROBENCHMARKS_CI_IMAGE
   rules: *microbenchmark-rules
