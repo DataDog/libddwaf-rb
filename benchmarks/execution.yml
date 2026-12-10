@@ -1,0 +1,14 @@
+.groups:
+  - &waf >-
+      gvl_contention.rb
+
+.execution:
+  variables:
+    REPETITIONS: "4"
+    CPU_AFFINITY: "24-47"
+    CPUS_PER_BENCHMARK: "2"
+    BENCHMARKS_waf: *waf
+
+  parallel:
+    matrix:
+      - GROUP: waf
