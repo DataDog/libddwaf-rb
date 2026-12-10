@@ -1,0 +1,5 @@
+stages:
+  - microbenchmarks
+
+include:
+  - local: .gitlab/benchmarks.yml

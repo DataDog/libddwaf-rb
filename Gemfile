@@ -2,6 +2,7 @@ source "https://rubygems.org"
 
 gemspec
 
+gem "benchmark-ips", "~> 2.13"
 gem "climate_control", "~> 0.2.0"
 gem "pry"
 

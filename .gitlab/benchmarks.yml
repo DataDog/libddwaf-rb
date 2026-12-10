@@ -1,0 +1,99 @@
+variables:
+  MICROBENCHMARKS_CI_IMAGE: registry.ddbuild.io/ci/benchmarking-platform:libddwaf-rb-${CI_PIPELINE_ID}
+  BASE_CI_IMAGE_SUFFIX: libddwaf-rb-${CI_PIPELINE_ID}
+  BASE_CI_IMAGE_CONTAINER_DIR: .gitlab/benchmarks/container
+  BASE_CI_IMAGE_PLATFORM: linux/amd64
+
+include:
+  - local: benchmarks/execution.yml
+  - project: "DataDog/benchmarking-platform-tools"
+    file: "images/templates/gitlab/build-ci-images.template.yml"
+
+build-benchmark-ci-images:
+  stage: microbenchmarks
+
+.microbenchmark-rules: &microbenchmark-rules
+  - if: $CI_COMMIT_REF_NAME == "master"
+    interruptible: false
+  - changes:
+      - lib/**/*
+      - benchmarks/**/*
+      - libddwaf.gemspec
+      - Gemfile
+      - .gitlab/**/*
+      - .gitlab-ci.yml
+    interruptible: true
+  - when: never
+
+microbenchmarks:
+  extends: .execution
+  stage: microbenchmarks
+  when: always
+  needs: []
+  tags: ["runner:apm-k8s-tweaked-metal"]
+  image: $MICROBENCHMARKS_CI_IMAGE
+  rules: *microbenchmark-rules
+  timeout: 1h
+  variables:
+    CI_COMMIT_REF_NAME: $CI_COMMIT_REF_NAME
+    CI_COMMIT_SHA: $CI_COMMIT_SHA
+    CI_PROJECT_NAME: $CI_PROJECT_NAME
+    CI_JOB_ID: $CI_JOB_ID
+    CI_PIPELINE_ID: $CI_PIPELINE_ID
+    FLAKY_BENCHMARKS_REGEX: ""
+  script:
+    - export ARTIFACTS_DIR="$(pwd)/artifacts"
+    - mkdir -p "$ARTIFACTS_DIR"
+    - eval "export BENCHMARKS=\$BENCHMARKS_$GROUP"
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+    - bp-runner .gitlab/benchmarks/bp-runner.microbenchmarks.yml --debug
+  artifacts:
+    name: "artifacts"
+    when: always
+    paths:
+      - artifacts/
+    expire_in: 3 months
+
+microbenchmarks-pr-comment:
+  stage: microbenchmarks
+  rules: *microbenchmark-rules
+  allow_failure: true
+  needs:
+    - job: microbenchmarks
+      optional: true
+  tags: ["arch:amd64"]
+  image: $MICROBENCHMARKS_CI_IMAGE
+  timeout: 30m
+  variables:
+    SIGNIFICANT_IMPACT_THRESHOLD: 5
+  script:
+    - export ARTIFACTS_DIR="$(pwd)/artifacts"
+    - mkdir -p "$ARTIFACTS_DIR"
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+    - bp-runner .gitlab/benchmarks/bp-runner.pr-comment.yml --debug
+  artifacts:
+    name: "artifacts"
+    when: always
+    paths:
+      - artifacts/
+    expire_in: 3 months
+
+microbenchmarks-check-big-regressions:
+  stage: microbenchmarks
+  needs:
+    - job: microbenchmarks
+      optional: true
+  tags: ["arch:amd64"]
+  image: $MICROBENCHMARKS_CI_IMAGE
+  timeout: 30m
+  allow_failure: false
+  rules: *microbenchmark-rules
+  script:
+    - export ARTIFACTS_DIR="$(pwd)/artifacts"
+    - bp-runner .gitlab/benchmarks/bp-runner.fail-on-regression.yml --debug
+  artifacts:
+    name: "artifacts"
+    when: always
+    paths:
+      - artifacts/
+    expire_in: 3 months
