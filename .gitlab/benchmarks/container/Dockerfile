@@ -1,4 +1,4 @@
-FROM registry.ddbuild.io/images/mirror/ruby:3.3-bookworm
+FROM registry.ddbuild.io/images/mirror/ruby:3.4.4
 
 ARG CI_JOB_TOKEN
 ARG BP_INSTALL_BRANCH
