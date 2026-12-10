@@ -19,9 +19,9 @@ req_data = {
   "server.request.query" => {"id" => "1"},
   "server.request.headers.no_cookies" => {"host" => "example.com", "user-agent" => "bench"},
 }
-heavy_body = (1..40).to_h do |i|
+heavy_body = (1..40).map do |i|
   ["field_#{i}", "select * from users where id=#{i} and name='#{"a" * 200}' union all #{i}"]
-end
+end.to_h
 heavy_req = req_data.merge("server.request.body" => heavy_body)
 sql_data = {
   "server.db.statement" => "SELECT * FROM users WHERE id = 1 LIMIT 1",
