@@ -1,5 +1,5 @@
 variables:
-  MICROBENCHMARKS_CI_IMAGE: registry.ddbuild.io/ci/benchmarking-platform:libddwaf-rb-${CI_PIPELINE_ID}
+  MICROBENCHMARKS_CI_IMAGE: registry.ddbuild.io/ci/benchmarking-platform:libddwaf-rb-160646173
   BASE_CI_IMAGE_SUFFIX: libddwaf-rb-${CI_PIPELINE_ID}
   BASE_CI_IMAGE_CONTAINER_DIR: .gitlab/benchmarks/container
   BASE_CI_IMAGE_PLATFORM: linux/amd64
