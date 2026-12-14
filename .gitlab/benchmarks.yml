@@ -45,6 +45,7 @@ microbenchmarks:
     - export ARTIFACTS_DIR="$(pwd)/artifacts"
     - mkdir -p "$ARTIFACTS_DIR"
     - eval "export BENCHMARKS=\$BENCHMARKS_$GROUP"
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/apm-reliability/libddwaf-rb".insteadOf "https://github.com/DataDog/libddwaf-rb"
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
     - bp-runner .gitlab/benchmarks/bp-runner.microbenchmarks.yml --debug
   artifacts:
@@ -69,6 +70,7 @@ microbenchmarks-pr-comment:
   script:
     - export ARTIFACTS_DIR="$(pwd)/artifacts"
     - mkdir -p "$ARTIFACTS_DIR"
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/apm-reliability/libddwaf-rb".insteadOf "https://github.com/DataDog/libddwaf-rb"
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
     - bp-runner .gitlab/benchmarks/bp-runner.pr-comment.yml --debug
   artifacts:
