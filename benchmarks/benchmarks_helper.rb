@@ -9,44 +9,95 @@ module BenchmarksHelper
   RULESET_PATH = File.expand_path("fixtures/ruleset.json", __dir__)
   DEFAULT_TIMEOUT_US = 5_000
 
-  REGULAR_HTTP_REQUEST = {
+  REALISTIC_HEADERS = {
+    "host" => "api.example.com",
+    "user-agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "accept" => "application/json, text/plain, */*",
+    "accept-encoding" => "gzip, deflate, br",
+    "accept-language" => "en-US,en;q=0.9",
+    "content-type" => "application/json; charset=utf-8",
+    "origin" => "https://app.example.com",
+    "referer" => "https://app.example.com/orders",
+    "x-request-id" => "req-0123456789abcdef0123456789abcdef",
+    "x-forwarded-for" => "203.0.113.42, 10.0.1.12",
+    "x-forwarded-proto" => "https",
+    "x-forwarded-host" => "api.example.com",
+    "x-csrf-token" => "aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5zA7bC9dE",
+    "authorization" => "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyXzQyIn0.signature",
+    "sec-fetch-mode" => "cors",
+    "sec-fetch-site" => "same-site",
+  }.freeze
+
+  REALISTIC_COOKIES = {
+    "_app_session" => "dGhpcyBpcyBhIHJlYWxpc3RpYyBlbmNyeXB0ZWQgcmFpbHMgc2Vzc2lvbiBjb29raWU=--a1b2c3d4e5f60718293a4b5c6d7e8f90--1234567890abcdef1234567890abcdef",
+    "_dd_s" => "rum=0&expire=1797340000000",
+  }.freeze
+
+  REGULAR_RACK_REQUEST = {
     "server.request.method" => "POST",
-    "server.request.uri.raw" => "/api/v1/orders?page=2&sort=created_at",
+    "server.request.uri.raw" => "/api/v1/orders/42?page=2&sort=created_at",
     "server.request.query" => {"page" => "2", "sort" => "created_at"},
-    "server.request.headers.no_cookies" => {
-      "host" => "api.example.com",
-      "user-agent" => "Mozilla/5.0",
-      "content-type" => "application/json",
-      "accept" => "application/json",
-      "x-request-id" => "req-0123456789abcdef",
-    },
-    "server.request.cookies" => {"session_id" => "s9876543210fedcba"},
-    "server.request.body" => {
-      "customer_id" => "cust_42",
-      "currency" => "USD",
-      "items" => [{"sku" => "ITEM-100", "qty" => 2}, {"sku" => "ITEM-205", "qty" => 1}],
+    "server.request.headers.no_cookies" => REALISTIC_HEADERS,
+    "server.request.cookies" => REALISTIC_COOKIES,
+    "http.client_ip" => "203.0.113.42",
+  }.freeze
+
+  REGULAR_BODY = {
+    "customer_id" => "cust_42",
+    "currency" => "USD",
+    "items" => [{"sku" => "ITEM-100", "qty" => 2}, {"sku" => "ITEM-205", "qty" => 1}],
+  }.freeze
+
+  REGULAR_RAILS_ACTION = {
+    "server.request.path_params" => {"controller" => "api/v1/orders", "action" => "update", "id" => "42"},
+    "server.request.body.byte_length" => JSON.generate(REGULAR_BODY).bytesize,
+    "server.request.body" => REGULAR_BODY,
+  }.freeze
+
+  HEAVY_BODY = (1..40).map do |i|
+    ["field_#{i}", "select * from users where id=#{i} and name='#{"a" * 200}' union all #{i}"]
+  end.to_h.freeze
+
+  HEAVY_RAILS_ACTION = {
+    "server.request.path_params" => {"controller" => "api/v1/orders", "action" => "update", "id" => "42"},
+    "server.request.body.byte_length" => JSON.generate(HEAVY_BODY).bytesize,
+    "server.request.body" => HEAVY_BODY,
+  }.freeze
+
+  GRAPHQL_RACK_REQUEST = {
+    "server.request.method" => "POST",
+    "server.request.uri.raw" => "/api/graphql",
+    "server.request.headers.no_cookies" => REALISTIC_HEADERS.merge("user-agent" => "apollo-client/3.8"),
+    "server.request.cookies" => REALISTIC_COOKIES,
+    "http.client_ip" => "203.0.113.42",
+  }.freeze
+
+  GRAPHQL_BODY = {
+    "operationName" => "GetProjectPipelines",
+    "variables" => {"fullPath" => "org/project", "first" => 20, "status" => "SUCCESS"},
+    "query" => "query GetProjectPipelines($fullPath: ID!, $first: Int, $status: PipelineStatusEnum) { project(fullPath: $fullPath) { id name pipelines(first: $first, status: $status) { nodes { id iid status duration createdAt jobs { nodes { id name stage { name } } } } } } }",
+  }.freeze
+
+  GRAPHQL_RAILS_ACTION = {
+    "server.request.path_params" => {"controller" => "graphql", "action" => "execute"},
+    "server.request.body.byte_length" => JSON.generate(GRAPHQL_BODY).bytesize,
+    "server.request.body" => GRAPHQL_BODY,
+  }.freeze
+
+  GRAPHQL_RESOLVERS = {
+    "graphql.server.all_resolvers" => {
+      "project" => [{"fullPath" => "org/project"}],
+      "pipelines" => [{"first" => 20, "status" => "SUCCESS"}],
     },
   }.freeze
 
-  HEAVY_HTTP_REQUEST = REGULAR_HTTP_REQUEST.merge(
-    "server.request.body" => (1..40).map do |i|
-      ["field_#{i}", "select * from users where id=#{i} and name='#{"a" * 200}' union all #{i}"]
-    end.to_h,
-  ).freeze
-
-  GRAPHQL_HTTP_REQUEST = {
-    "server.request.method" => "POST",
-    "server.request.uri.raw" => "/api/graphql",
-    "server.request.headers.no_cookies" => {
-      "host" => "api.example.com",
-      "user-agent" => "apollo-client/3.8",
-      "content-type" => "application/json",
-      "accept" => "application/json",
-    },
-    "server.request.body" => {
-      "operationName" => "GetProjectPipelines",
-      "variables" => {"fullPath" => "org/project", "first" => 20, "status" => "SUCCESS"},
-      "query" => "query GetProjectPipelines($fullPath: ID!, $first: Int, $status: PipelineStatusEnum) { project(fullPath: $fullPath) { id name pipelines(first: $first, status: $status) { nodes { id iid status duration createdAt jobs { nodes { id name stage { name } } } } } } }",
+  RACK_RESPONSE = {
+    "server.response.status" => "200",
+    "server.response.headers.no_cookies" => {
+      "content-type" => "application/json; charset=utf-8",
+      "cache-control" => "max-age=0, private, must-revalidate",
+      "x-request-id" => "req-0123456789abcdef0123456789abcdef",
+      "x-runtime" => "0.014201",
     },
   }.freeze
 
@@ -65,16 +116,34 @@ module BenchmarksHelper
 
   def self.build_handle(ruleset_path = ARGV[0] || RULESET_PATH)
     builder = Datadog::AppSec::WAF::HandleBuilder.new
-    builder.add_or_update_config(JSON.parse(File.read(ruleset_path)), path: "benchmark")
-    [builder, builder.build_handle]
+    config_result = builder.add_or_update_config(JSON.parse(File.read(ruleset_path)), path: "benchmark")
+    raise "Failed to load ruleset: #{config_result.diagnostics.inspect}" unless config_result.success?
+
+    handle = builder.build_handle
+    raise "Failed to build WAF handle" unless handle
+
+    [builder, handle]
   end
 
-  def self.benchmark_config
-    VALIDATE_MODE ? {time: 0.01, warmup: 0} : {time: 5, warmup: 1}
+  def self.eval_checked(target, data, check_timeout: false)
+    result = target.eval(data, DEFAULT_TIMEOUT_US)
+    status = result.status
+    unless status == :ok || status == :match
+      raise "WAF eval failed: status=#{status.inspect} status_code=#{result.status_code.inspect}"
+    end
+    raise "WAF eval timed out" if check_timeout && result.timeout?
+
+    result
+  end
+
+  def self.benchmark_config(gvl: false)
+    return {time: 0.01, warmup: 0} if VALIDATE_MODE
+
+    gvl ? {time: 10, warmup: 2} : {time: 5, warmup: 1}
   end
 
   def self.contention_threads
-    VALIDATE_MODE ? 1 : 4
+    1
   end
 
   def self.results_path(file, variant)
@@ -83,8 +152,10 @@ module BenchmarksHelper
 
   def self.with_cpu_contention(threads: contention_threads)
     stop = false
+    ready = Queue.new
     workers = threads.times.map do
       Thread.new do
+        ready << true
         x = 0
         until stop
           10_000.times { |i| x = (x + i) & 0xffff }
@@ -92,7 +163,7 @@ module BenchmarksHelper
         x
       end
     end
-    sleep(0.02)
+    threads.times { ready.pop }
     yield
   ensure
     stop = true
@@ -102,26 +173,38 @@ module BenchmarksHelper
   def self.run_scenario(file, label, &block)
     Benchmark.ips do |x|
       x.config(**benchmark_config)
-      x.report("#{label} - single thread", &block)
+      x.report("#{label} - single thread") { block.call(true) }
       x.save!(results_path(file, "single")) unless VALIDATE_MODE
     end
 
+    GC.start
+
     with_cpu_contention do
       Benchmark.ips do |x|
-        x.config(**benchmark_config)
-        x.report("#{label} - GVL contention", &block)
+        x.config(**benchmark_config(gvl: true))
+        x.report("#{label} - GVL contention") { block.call(false) }
         x.save!(results_path(file, "gvl")) unless VALIDATE_MODE
       end
     end
   end
 
-  def self.run_sql_checks(context, count)
+  def self.run_http_request(context, rack_request, rails_action, check_timeout: false)
+    eval_checked(context, rack_request, check_timeout: check_timeout)
+    eval_checked(context, rails_action, check_timeout: check_timeout)
+  end
+
+  def self.run_http_response(context, check_timeout: false)
+    eval_checked(context, RACK_RESPONSE, check_timeout: check_timeout)
+  end
+
+  def self.run_sql_checks(context, count, check_timeout: false)
     count.times do |i|
       sql = SQL_QUERIES[i % SQL_QUERIES.length]
       context.build_subcontext do |subcontext|
-        subcontext.eval(
+        eval_checked(
+          subcontext,
           {"server.db.statement" => sql, "server.db.system" => "postgresql"},
-          DEFAULT_TIMEOUT_US,
+          check_timeout: check_timeout,
         )
       end
     end

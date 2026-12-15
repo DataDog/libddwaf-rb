@@ -17,6 +17,7 @@ fi
 git clone --branch "$BP_INSTALL_BRANCH" --single-branch https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/benchmarking-platform-tools /tmp/benchmarking-platform-tools
 
 cp /tmp/benchmarking-platform-tools/images/templates/linux/bp-install /app/bp-install
+rm -rf /tmp/benchmarking-platform-tools
 
 chmod +x /app/bp-install
 

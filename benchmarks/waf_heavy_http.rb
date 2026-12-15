@@ -5,9 +5,10 @@ require_relative "benchmarks_helper"
 builder, handle = BenchmarksHelper.build_handle
 
 begin
-  BenchmarksHelper.run_scenario(__FILE__, "heavy http") do
+  BenchmarksHelper.run_scenario(__FILE__, "heavy http") do |check_timeout|
     ctx = handle.build_context
-    ctx.eval(BenchmarksHelper::HEAVY_HTTP_REQUEST, BenchmarksHelper::DEFAULT_TIMEOUT_US)
+    BenchmarksHelper.run_http_request(ctx, BenchmarksHelper::REGULAR_RACK_REQUEST, BenchmarksHelper::HEAVY_RAILS_ACTION, check_timeout: check_timeout)
+    BenchmarksHelper.run_http_response(ctx, check_timeout: check_timeout)
     ctx.finalize!
   end
 ensure
