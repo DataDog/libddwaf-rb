@@ -14,7 +14,9 @@ if [ -z "$CI_JOB_TOKEN" ]; then
    exit 1
 fi
 
+set +x
 git clone --branch "$BP_INSTALL_BRANCH" --single-branch https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/benchmarking-platform-tools /tmp/benchmarking-platform-tools
+set -x
 
 cp /tmp/benchmarking-platform-tools/images/templates/linux/bp-install /app/bp-install
 rm -rf /tmp/benchmarking-platform-tools

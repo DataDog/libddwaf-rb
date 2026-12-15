@@ -91,6 +91,15 @@ module BenchmarksHelper
     },
   }.freeze
 
+  RESPONSE_BODY = {
+    "order" => {"id" => 42, "status" => "confirmed", "currency" => "USD", "total_cents" => 12_500},
+  }.freeze
+
+  RAILS_RESPONSE_BODY = {
+    "server.response.body.byte_length" => JSON.generate(RESPONSE_BODY).bytesize,
+    "server.response.body" => RESPONSE_BODY,
+  }.freeze
+
   RACK_RESPONSE = {
     "server.response.status" => "200",
     "server.response.headers.no_cookies" => {
@@ -125,13 +134,13 @@ module BenchmarksHelper
     [builder, handle]
   end
 
-  def self.eval_checked(target, data, check_timeout: false)
+  def self.eval_checked(target, data)
     result = target.eval(data, DEFAULT_TIMEOUT_US)
     status = result.status
     unless status == :ok || status == :match
       raise "WAF eval failed: status=#{status.inspect} status_code=#{result.status_code.inspect}"
     end
-    raise "WAF eval timed out" if check_timeout && result.timeout?
+    raise "WAF eval timed out" if result.timeout?
 
     result
   end
@@ -139,7 +148,7 @@ module BenchmarksHelper
   def self.benchmark_config(gvl: false)
     return {time: 0.01, warmup: 0} if VALIDATE_MODE
 
-    gvl ? {time: 10, warmup: 2} : {time: 5, warmup: 1}
+    gvl ? {time: 20, warmup: 2} : {time: 5, warmup: 1}
   end
 
   def self.contention_threads
@@ -173,7 +182,7 @@ module BenchmarksHelper
   def self.run_scenario(file, label, &block)
     Benchmark.ips do |x|
       x.config(**benchmark_config)
-      x.report("#{label} - single thread") { block.call(true) }
+      x.report("#{label} - single thread", &block)
       x.save!(results_path(file, "single")) unless VALIDATE_MODE
     end
 
@@ -182,29 +191,29 @@ module BenchmarksHelper
     with_cpu_contention do
       Benchmark.ips do |x|
         x.config(**benchmark_config(gvl: true))
-        x.report("#{label} - GVL contention") { block.call(false) }
+        x.report("#{label} - GVL contention", &block)
         x.save!(results_path(file, "gvl")) unless VALIDATE_MODE
       end
     end
   end
 
-  def self.run_http_request(context, rack_request, rails_action, check_timeout: false)
-    eval_checked(context, rack_request, check_timeout: check_timeout)
-    eval_checked(context, rails_action, check_timeout: check_timeout)
+  def self.run_http_request(context, rack_request, rails_action)
+    eval_checked(context, rack_request)
+    eval_checked(context, rails_action)
   end
 
-  def self.run_http_response(context, check_timeout: false)
-    eval_checked(context, RACK_RESPONSE, check_timeout: check_timeout)
+  def self.run_http_response(context)
+    eval_checked(context, RAILS_RESPONSE_BODY)
+    eval_checked(context, RACK_RESPONSE)
   end
 
-  def self.run_sql_checks(context, count, check_timeout: false)
+  def self.run_sql_checks(context, count)
     count.times do |i|
       sql = SQL_QUERIES[i % SQL_QUERIES.length]
       context.build_subcontext do |subcontext|
         eval_checked(
           subcontext,
           {"server.db.statement" => sql, "server.db.system" => "postgresql"},
-          check_timeout: check_timeout,
         )
       end
     end
