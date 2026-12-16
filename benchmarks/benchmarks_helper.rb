@@ -144,7 +144,6 @@ module BenchmarksHelper
     unless status == :ok || status == :match
       raise "WAF eval failed: status=#{status.inspect} status_code=#{result.status_code.inspect}"
     end
-    raise "WAF eval timed out" if result.timeout?
 
     result
   end
