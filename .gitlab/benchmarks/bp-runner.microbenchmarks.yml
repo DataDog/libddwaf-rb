@@ -46,8 +46,6 @@ experiments:
         run: analyze_microbenchmarks
         framework: BenchmarkIps
         group_by_pattern: "^(.+)--[0-9]+\\.json$"
-        env:
-          MD_REPORT_ONLY_CHANGES: "1"
 
 global_teardown:
   - name: Upload to S3
