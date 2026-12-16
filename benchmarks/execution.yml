@@ -1,0 +1,17 @@
+.groups:
+  - &waf >-
+      waf_regular_http.rb
+      waf_heavy_http.rb
+      waf_http_with_sql.rb
+      waf_graphql_with_sql.rb
+
+.execution:
+  variables:
+    REPETITIONS: "4"
+    CPU_AFFINITY: "24-47"
+    CPUS_PER_BENCHMARK: "2"
+    BENCHMARKS_waf: *waf
+
+  parallel:
+    matrix:
+      - GROUP: waf
