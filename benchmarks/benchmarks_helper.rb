@@ -10,8 +10,8 @@ module BenchmarksHelper
   DEFAULT_TIMEOUT_US = 5_000
   VALIDATE_BENCHMARK_CONFIG = {time: 0.01, warmup: 0}.freeze
   SINGLE_THREAD_BENCHMARK_CONFIG = {time: 5, warmup: 1}.freeze
-  GVL_CONTENTION_BENCHMARK_CONFIG = {time: 20, warmup: 2}.freeze
-  CONTENTION_THREADS = 1
+  CONCURRENT_BENCHMARK_CONFIG = {time: 10, warmup: 2}.freeze
+  CONCURRENT_WORKERS = 4
 
   REALISTIC_HEADERS = {
     "host" => "api.example.com",
@@ -149,34 +149,60 @@ module BenchmarksHelper
     result
   end
 
-  def self.benchmark_config(gvl: false)
+  def self.benchmark_config(concurrent: false)
     return VALIDATE_BENCHMARK_CONFIG if VALIDATE_MODE
 
-    gvl ? GVL_CONTENTION_BENCHMARK_CONFIG : SINGLE_THREAD_BENCHMARK_CONFIG
+    concurrent ? CONCURRENT_BENCHMARK_CONFIG : SINGLE_THREAD_BENCHMARK_CONFIG
   end
 
   def self.results_path(file, variant)
     "#{File.basename(file, ".rb")}-#{variant}-results.json"
   end
 
-  def self.with_cpu_contention(threads: CONTENTION_THREADS)
-    stop = false
-    ready = Queue.new
-    workers = threads.times.map do
+  IO_PAYLOAD = ("x" * 256).freeze
+
+  def self.with_worker_pool(work, size: CONCURRENT_WORKERS)
+    jobs = Queue.new
+    done = Queue.new
+    pipes = size.times.map { IO.pipe }
+    workers = pipes.map do |reader, writer|
       Thread.new do
-        ready << true
-        x = 0
-        until stop
-          10_000.times { |i| x = (x + i) & 0xffff }
+        loop do
+          msg = jobs.pop
+          break if msg == :stop
+
+          error = nil
+          begin
+            work.call
+            writer.write(IO_PAYLOAD)
+            reader.read(IO_PAYLOAD.bytesize)
+            JSON.parse(JSON.generate(RESPONSE_BODY))
+          rescue => e
+            error = e
+          end
+          done << error
         end
-        x
       end
     end
-    threads.times { ready.pop }
-    yield
+
+    run_batch = proc do
+      size.times { jobs << :run }
+      first_error = nil
+      size.times do
+        err = done.pop
+        first_error ||= err
+      end
+      raise first_error if first_error
+    end
+
+    yield run_batch
   ensure
-    stop = true
+    size.times { jobs << :stop }
     workers&.each(&:join)
+    pipes&.each do |reader, writer|
+      reader.close unless reader.closed?
+      writer.close unless writer.closed?
+    end
   end
 
   def self.run_scenario(file, label, &block)
@@ -188,11 +214,11 @@ module BenchmarksHelper
 
     GC.start
 
-    with_cpu_contention do
+    with_worker_pool(block) do |run_batch|
       Benchmark.ips do |x|
-        x.config(**benchmark_config(gvl: true))
-        x.report("#{label} - GVL contention", &block)
-        x.save!(results_path(file, "gvl")) unless VALIDATE_MODE
+        x.config(**benchmark_config(concurrent: true))
+        x.report("#{label} - #{CONCURRENT_WORKERS} threads", &run_batch)
+        x.save!(results_path(file, "concurrent")) unless VALIDATE_MODE
       end
     end
   end

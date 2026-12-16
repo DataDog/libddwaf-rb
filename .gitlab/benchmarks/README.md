@@ -31,7 +31,7 @@ GitLab CI configuration for microbenchmarks running on the
 ## How to add a new microbenchmark
 
 1. Write the benchmark as `benchmarks/waf_<name>.rb`. Call `BenchmarksHelper.run_scenario` so it
-   saves `<name>-single-results.json` and `<name>-gvl-results.json` for `group_by_pattern`.
+   saves `<name>-single-results.json` and `<name>-concurrent-results.json` for `group_by_pattern`.
 2. Add the filename to `BENCHMARKS_waf` (or a new group) in `benchmarks/execution.yml`. Keep
    `CPUS_PER_BENCHMARK * number of benchmarks` within the job's `CPU_AFFINITY` range so all items
    run in parallel without queuing.
@@ -53,7 +53,7 @@ Add a regex matching the scenario name to `FLAKY_BENCHMARKS_REGEX` in the `micro
 `microbenchmarks-check-big-regressions`:
 
 ```yaml
-FLAKY_BENCHMARKS_REGEX: "^waf_graphql_with_sql-gvl$"
+FLAKY_BENCHMARKS_REGEX: "^waf_graphql_with_sql-concurrent$"
 ```
 
 Open a ticket to fix or remove it.
