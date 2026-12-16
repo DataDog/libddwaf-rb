@@ -8,6 +8,10 @@ module BenchmarksHelper
   VALIDATE_MODE = ENV["VALIDATE_BENCHMARK"] == "true"
   RULESET_PATH = File.expand_path("fixtures/ruleset.json", __dir__)
   DEFAULT_TIMEOUT_US = 5_000
+  VALIDATE_BENCHMARK_CONFIG = {time: 0.01, warmup: 0}.freeze
+  SINGLE_THREAD_BENCHMARK_CONFIG = {time: 5, warmup: 1}.freeze
+  GVL_CONTENTION_BENCHMARK_CONFIG = {time: 20, warmup: 2}.freeze
+  CONTENTION_THREADS = 1
 
   REALISTIC_HEADERS = {
     "host" => "api.example.com",
@@ -146,20 +150,16 @@ module BenchmarksHelper
   end
 
   def self.benchmark_config(gvl: false)
-    return {time: 0.01, warmup: 0} if VALIDATE_MODE
+    return VALIDATE_BENCHMARK_CONFIG if VALIDATE_MODE
 
-    gvl ? {time: 20, warmup: 2} : {time: 5, warmup: 1}
-  end
-
-  def self.contention_threads
-    1
+    gvl ? GVL_CONTENTION_BENCHMARK_CONFIG : SINGLE_THREAD_BENCHMARK_CONFIG
   end
 
   def self.results_path(file, variant)
     "#{File.basename(file, ".rb")}-#{variant}-results.json"
   end
 
-  def self.with_cpu_contention(threads: contention_threads)
+  def self.with_cpu_contention(threads: CONTENTION_THREADS)
     stop = false
     ready = Queue.new
     workers = threads.times.map do

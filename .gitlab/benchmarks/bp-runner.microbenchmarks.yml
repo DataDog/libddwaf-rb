@@ -34,7 +34,7 @@ experiments:
             bundle exec ruby -Ilib "benchmarks/$PARALLEL_ITEM" || exit $?
 
             for f in ${BENCHMARK_NAME}*results.json; do
-              outname=$(basename "$f" .json | sed 's/\.rb//')
+              outname=$(basename "$f" .json)
               [ -f "$f" ] && mv -v "$f" "$ARTIFACTS_DIR/$BASELINE_OR_CANDIDATE-${outname}--${run}.json"
             done
           done
@@ -47,8 +47,6 @@ experiments:
         framework: BenchmarkIps
         group_by_pattern: "^(.+)--[0-9]+\\.json$"
         env:
-          DISABLE_NHST: "1"
-          CI_TYPE: "theoretical"
           MD_REPORT_ONLY_CHANGES: "1"
 
 global_teardown:
